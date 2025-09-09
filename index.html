@@ -1,0 +1,213 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MCQ Exam Portal</title>
+<style>
+  body { font-family: Arial, sans-serif; margin:0; padding:0; background:#f7f7fb; }
+  .container{ max-width:960px; margin:20px auto; padding:20px; background:#fff; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1);}
+  h2{margin-top:0}
+  .hidden{display:none}
+  .question{margin-bottom:16px; padding:12px; border:1px solid #ccc; border-radius:10px;}
+  .options div{margin:6px 0; padding:8px; border:1px solid #aaa; border-radius:8px; cursor:pointer;}
+  .options div.selected{background:#eef}
+  .options div.correct{background:#c6f6c6;}
+  .options div.wrong{background:#f8c6c6;}
+  #timer{font-weight:bold; color:#d00; margin:10px 0;}
+  .muted{font-size:13px; color:#666;}
+  button{padding:8px 14px; border:none; border-radius:8px; background:#4f46e5; color:#fff; cursor:pointer;}
+  button.lock{opacity:0.6; cursor:not-allowed;}
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>MCQ Exam Portal</h2>
+
+  <!-- Login -->
+  <div id="viewLogin">
+    <h3>Login</h3>
+    <input id="inpUser" placeholder="Register Number"><br><br>
+    <input id="inpPass" type="password" placeholder="SIN Number (lowercase)"><br><br>
+    <button onclick="login()">Login</button>
+    <p id="loginErr" class="muted"></p>
+  </div>
+
+  <!-- Admin -->
+  <div id="viewAdmin" class="hidden">
+    <h3>Admin Panel</h3>
+    <button onclick="releaseResults()">Release Results</button>
+    <p id="adminMsg"></p>
+    <h4>Backups</h4>
+    <div id="backupList" class="muted">No backups yet.</div>
+    <br>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Exam -->
+  <div id="viewExam" class="hidden">
+    <div id="timer"></div>
+    <div id="questions"></div>
+    <button id="btnSubmit" onclick="submitExam()">Submit</button>
+  </div>
+
+  <!-- Result -->
+  <div id="viewResult" class="hidden">
+    <h3>Exam Result</h3>
+    <div id="resultContent"></div>
+    <br>
+    <button onclick="logout()">Logout</button>
+  </div>
+</div>
+
+<script>
+// ====== CONFIG ======
+const USERS = {
+  '2303732712121001':{ password:'e23bm023', role:'user', name:'AJAYSHAKTHI S' },
+  '2303732712121002':{ password:'e23bm038', role:'user', name:'DEEPAK S' },
+  '2303732712121003':{ password:'e23bm015', role:'user', name:'DEVANANTHAM S' },
+  '2303732712121004':{ password:'e23bm009', role:'user', name:'EBINESAR P' },
+  '2303732712121005':{ password:'e23bm040', role:'user', name:'HARIPRASATH S' },
+  '2303732712121006':{ password:'e23bm039', role:'user', name:'JANARTHANAN V' },
+  '2303732712121007':{ password:'e23bm074', role:'user', name:'KRISHNA R' },
+  '2303732712121008':{ password:'e23bm056', role:'user', name:'LOGESH M' },
+  '2303732712121009':{ password:'e23bm034', role:'user', name:'MOUNAPRADEEP S' },
+  '2303732712121010':{ password:'e23bm049', role:'user', name:'MUHAMMED HAROON KR' },
+  '2303732712121011':{ password:'e23bm011', role:'user', name:'MUKTHA SEENUVASAN K' },
+  '2303732712121012':{ password:'e23bm054', role:'user', name:'MUHAMMED SHEMEEM ALI' },
+  '2303732712121013':{ password:'e23bm020', role:'user', name:'NAVANEETHAN A' },
+  '2303732712121014':{ password:'e23bm025', role:'user', name:'SANJEEV KUMAR M' },
+  '2303732712121015':{ password:'e23bm063', role:'user', name:'TAMILARASAN M' },
+  '2303732712121016':{ password:'e23bm066', role:'user', name:'VIMAL RAJ M' },
+  '2303732712121017':{ password:'e23bm030', role:'user', name:'YOGESHWARAN S' },
+  '2303732712121018':{ password:'e23bm076', role:'user', name:'PARTHASARATHY R' },
+  '2303732712121301':{ password:'e24bmle01', role:'user', name:'LOGESH K M' },
+  '2303732712122001':{ password:'e23bm003', role:'user', name:'ABINAYA A' },
+  '2303732712122002':{ password:'e23bm047', role:'user', name:'ANITHA S' },
+  '2303732712122003':{ password:'e23bm012', role:'user', name:'DEEPIKA D' },
+  '2303732712122004':{ password:'e23bm007', role:'user', name:'DHARANI J' },
+  '2303732712122005':{ password:'e23bm062', role:'user', name:'DHIVYA S' },
+  '2303732712122006':{ password:'e23bm059', role:'user', name:'GAYATHRI M' },
+  '2303732712122007':{ password:'e23bm043', role:'user', name:'GOPIKA Y' },
+  '2303732712122008':{ password:'e23bm064', role:'user', name:'JAANU R' },
+  '2303732712122009':{ password:'e23bm061', role:'user', name:'JANANI L' },
+  '2303732712122010':{ password:'e23bm073', role:'user', name:'JEEVAJOTHI R' },
+  '2303732712122011':{ password:'e23bm004', role:'user', name:'JEEVANYA G' },
+  '2303732712122012':{ password:'e23bm046', role:'user', name:'KAMINI K' },
+  '2303732712122013':{ password:'e23bm028', role:'user', name:'KANISHKA P' },
+  '2303732712122014':{ password:'e23bm033', role:'user', name:'KANISHMA B' },
+  '2303732712122015':{ password:'e23bm032', role:'user', name:'KAVIYA K' },
+  '2303732712122016':{ password:'e23bm027', role:'user', name:'KAVIYA P' },
+  '2303732712122017':{ password:'e23bm069', role:'user', name:'KEERTHIKA M' },
+  '2303732712122018':{ password:'e23bm071', role:'user', name:'MADHUNISHA P' },
+  '2303732712122019':{ password:'e23bm018', role:'user', name:'MANJU S' },
+  '2303732712122021':{ password:'e23bm058', role:'user', name:'MYTHILI S' },
+  '2303732712122022':{ password:'e23bm037', role:'user', name:'NIVETHA A' },
+  '2303732712122023':{ password:'e23bm067', role:'user', name:'PAVITHRA M' },
+  '2303732712122024':{ password:'e23bm051', role:'user', name:'PRIYADHARSHINI G' },
+  '2303732712122025':{ password:'e23bm019', role:'user', name:'PRIYADHARSHINI M' },
+  '2303732712122026':{ password:'e23bm026', role:'user', name:'RAJESHWARI B' },
+  '2303732712122027':{ password:'e23bm014', role:'user', name:'RITHIKA M' },
+  '2303732712122028':{ password:'e23bm075', role:'user', name:'SANDHIYA S' },
+  '2303732712122029':{ password:'e23bm008', role:'user', name:'SASI R' },
+  '2303732712122030':{ password:'e23bm041', role:'user', name:'SATHYA J' },
+  '2303732712122031':{ password:'e23bm029', role:'user', name:'SATHYA L' },
+  '2303732712122032':{ password:'e23bm050', role:'user', name:'SAVYA K' },
+  '2303732712122033':{ password:'e23bm070', role:'user', name:'SUBASRI R' },
+  '2303732712122034':{ password:'e23bm006', role:'user', name:'SUBHASREE R' },
+  '2303732712122035':{ password:'e23bm060', role:'user', name:'SUDHARSANA P' },
+  '2303732712122036':{ password:'e23bm036', role:'user', name:'SWETHA P' },
+  '2303732712122037':{ password:'e23bm057', role:'user', name:'THARANIKA S' },
+  '2303732712122038':{ password:'e23bm024', role:'user', name:'THILAGAVATHI R' },
+  '2303732712122039':{ password:'e23bm031', role:'user', name:'THILOMATHI S' },
+  '2303732712122040':{ password:'e23bm068', role:'user', name:'VAISALI D' },
+  '2303732712122041':{ password:'e23bm021', role:'user', name:'VAITHEESHWARI M' },
+  '2303732712122042':{ password:'e23bm017', role:'user', name:'VASUKI R' },
+  '2303732712122043':{ password:'e23bm002', role:'user', name:'VASUNTHARADEVI S' },
+  'admin':{ password:'admin@143', role:'admin', name:'Administrator' }
+};
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxwLOx_TPGqN128Fq4Al40bgswtRiRBKXOmKzeI5FhU3GeI6vytkV_8H5VwQCip6-7sig/exec';
+const STORAGE_KEY = 'exam_portal_state_v3';
+const STRICT_MODE = true;
+
+// ====== QUESTIONS ======
+const QUESTIONS = [{"id": 1, "text": "Which of the following describes a robot's work envelope?", "options": ["The maximum payload it can lift.", "The full range of motion of its joints.", "The physical space a robot's end-effector can reach.", "The maximum speed of its linear and rotational axes."], "correct": 2}, {"id": 2, "text": "A SCARA robot is an example of what type of classification based on its anatomy?", "options": ["Cylindrical", "Spherical", "Cartesian", "Selective Compliance"], "correct": 3}, {"id": 3, "text": "What is the primary function of a robot's end-effector?", "options": ["To provide power to the joints.", "To house the robot's main controller.", "To perform a specific task or grasp an object.", "To communicate with other robots."], "correct": 2}, {"id": 4, "text": "Which coordinate system is most intuitive for a gantry robot used in a large-scale 3D printing application?", "options": ["Cylindrical", "Cartesian", "Spherical", "Revolute"], "correct": 1}, {"id": 5, "text": "What is the main advantage of a parallel robot (like a Delta robot) over a serial robot for high-speed pick-and-place tasks?", "options": ["It has a larger work envelope.", "All actuators are located on the fixed base, reducing moving inertia.", "It has fewer degrees of freedom.", "Its inverse kinematics are simpler to solve."], "correct": 1}, {"id": 6, "text": "The term 'pitch' refers to rotation about which axis of a robot's wrist?", "options": ["The Z-axis", "The X-axis", "The Y-axis", "The joint axis"], "correct": 2}, {"id": 7, "text": "A robot's payload is defined as:", "options": ["The maximum weight of the robot's own body.", "The total weight of the robot and its mounted tools.", "The maximum weight the robot can carry at its rated speed.", "The weight of the robot's end-effector only."], "correct": 2}, {"id": 8, "text": "Which robot part is responsible for converting electrical energy into physical motion?", "options": ["The controller", "The sensor", "The actuator", "The power supply"], "correct": 2}, {"id": 9, "text": "Why is repeatability often more critical than absolute accuracy for an industrial welding robot?", "options": ["The robot must be able to move at high speeds.", "The robot must consistently return to the same weld point, regardless of its precise location in the world.", "The absolute position is calibrated by a human operator, so it doesn't matter.", "Repeatability is a measure of payload, not position."], "correct": 1}, {"id": 10, "text": "A robot with a joint notation of TRL would have:", "options": ["Three revolute joints and one linear joint.", "One translational and two revolute joints.", "One translational, one revolute, and one linear joint.", "Two translational and one revolute joint."], "correct": 2}, {"id": 11, "text": "What is a key reason for the need for robots in modern manufacturing?", "options": ["They are more creative than humans.", "They can work in environments hazardous to humans.", "They are always cheaper to implement than human labor.", "They eliminate the need for any human supervision."], "correct": 1}, {"id": 12, "text": "A spherical robot is characterized by what combination of joints?", "options": ["Two prismatic and one revolute.", "Two revolute and one prismatic.", "Three revolute.", "Three prismatic."], "correct": 1}, {"id": 13, "text": "The controller of a robot is analogous to which part of the human body?", "options": ["The brain", "The muscles", "The skeleton", "The skin"], "correct": 0}, {"id": 14, "text": "What is a significant limitation of a Cartesian robot?", "options": ["Its small work envelope.", "Its complex control system.", "Its inability to perform linear motion.", "Its large footprint and lack of dexterity."], "correct": 3}, {"id": 15, "text": "What is the role of a sensor in a robot's anatomy?", "options": ["To provide structural support.", "To convert electrical signals to mechanical motion.", "To provide the robot with information about its internal state or external environment.", "To protect the robot's internal components."], "correct": 2}, {"id": 16, "text": "What is the primary output of a robot's forward kinematics equations?", "options": ["The required joint angles for a desired position.", "The acceleration of each joint.", "The position and orientation of the end-effector based on joint values.", "The force exerted by each joint."], "correct": 2}, {"id": 17, "text": "Why is inverse kinematics often more complex and computationally intensive than forward kinematics?", "options": ["It is a one-to-one mapping, while forward kinematics can have multiple solutions.", "It always has an analytical solution, unlike forward kinematics.", "It involves solving a system of non-linear equations, and multiple solutions may exist.", "It is independent of the robot's physical structure."], "correct": 2}, {"id": 18, "text": "A homogeneous transformation matrix combines which two fundamental transformations into a single matrix?", "options": ["Speed and acceleration", "Force and torque", "Translation and rotation", "Position and velocity"], "correct": 2}, {"id": 19, "text": "A rotation matrix about the Z-axis by an angle theta is given by:", "options": ["cos\u03b8 sin\u03b8 0 0; -sin\u03b8 cos\u03b8 0 0; 0 0 1 0; 0 0 0 1", "1 0 0 0; 0 cos\u03b8 sin\u03b8 0; 0 -sin\u03b8 cos\u03b8 0; 0 0 0 1", "cos\u03b8 0 -sin\u03b8 0; 0 1 0 0; sin\u03b8 0 cos\u03b8 0; 0 0 0 1", "cos\u03b8 sin\u03b8 0; -sin\u03b8 cos\u03b8 0 0; 0 0 0 1"], "correct": 0}, {"id": 20, "text": "Given a robot's end-effector is at position P. To translate it by a vector (dx,dy,dz) in the global frame, you must:", "options": ["Pre-multiply the current pose matrix by the translation matrix.", "Post-multiply the current pose matrix by the translation matrix.", "Perform a matrix inverse of the current pose matrix.", "It depends on the order of rotation and translation."], "correct": 0}, {"id": 21, "text": "What is a singularity in the context of robot kinematics?", "options": ["A point where the robot's speed is zero.", "A configuration where the Jacobian matrix loses rank, leading to a loss of a degree of freedom.", "The point where the robot's workspace ends.", "A configuration where the robot's payload is at its maximum."], "correct": 1}, {"id": 22, "text": "A Denavit-Hartenberg (DH) parameter table is used to:", "options": ["Specify the speed and acceleration of a robot.", "Systematically assign coordinate frames to robot links for kinematic analysis.", "Describe the robot's work envelope.", "Calibrate the robot's sensors."], "correct": 1}, {"id": 23, "text": "The Jacobian matrix in robotics relates which two quantities?", "options": ["Joint velocities to end-effector velocities.", "Joint torques to end-effector forces.", "Joint angles to end-effector position.", "Joint accelerations to end-effector accelerations."], "correct": 0}, {"id": 24, "text": "What is a key challenge when using numerical methods to solve inverse kinematics?", "options": ["The solution is always unique.", "The method is slow and may not converge to a solution.", "It is only applicable to prismatic joints.", "The forward kinematics must be solved first."], "correct": 1}, {"id": 25, "text": "The final column of a 4x4 homogeneous transformation matrix represents:", "options": ["The rotation part of the transformation.", "The translation vector of the coordinate frame.", "The homogeneous scaling factor.", "The mass of the robot link."], "correct": 1}, {"id": 26, "text": "A robot is used to inspect aircraft wings for hairline cracks using a camera. What type of application is this?", "options": ["Material handling", "Assembly", "Inspection", "Welding"], "correct": 2}, {"id": 27, "text": "A robot's 'joint notation' describes:", "options": ["The type and number of joints in its kinematic chain.", "The maximum rotation of each joint.", "The type of motor used for each joint.", "The name of the robot's manufacturer."], "correct": 0}, {"id": 28, "text": "The speed of motion of a robot is typically measured in:", "options": ["Meters per second (m/s) for linear axes and degrees per second (deg/s) for rotational axes.", "Revolutions per minute (RPM).", "Newtons (N).", "Amperes (A)."], "correct": 0}, {"id": 29, "text": "What is the difference between a service robot and an industrial robot?", "options": ["Service robots are mobile; industrial robots are stationary.", "Service robots interact with humans in non-industrial settings; industrial robots work in manufacturing.", "Service robots have more degrees of freedom.", "Industrial robots are always more expensive."], "correct": 1}, {"id": 30, "text": "A robot used to sort packages in a logistics hub is a prime example of which application?", "options": ["Medical robotics", "Logistics and distribution", "Hazardous environment handling", "Entertainment robotics"], "correct": 1}, {"id": 31, "text": "Why might a 6-axis articulated robot be chosen for a car painting application over a gantry robot?", "options": ["The gantry robot is too slow.", "The 6-axis robot has higher dexterity and can paint complex, curved surfaces.", "The gantry robot has a smaller work envelope.", "The 6-axis robot is cheaper to purchase and maintain."], "correct": 1}, {"id": 32, "text": "The term 'yaw' refers to rotation about which axis of a robot's wrist?", "options": ["The Y-axis", "The Z-axis", "The X-axis", "The axis parallel to the ground."], "correct": 1}, {"id": 33, "text": "In an automated surgical procedure, a robot must not cause harm to the patient. This is an example of the need for:", "options": ["High speed", "High payload", "High accuracy and repeatability", "Small work envelope"], "correct": 2}, {"id": 34, "text": "A robot used to handle radioactive materials is an example of a robot used in what type of environment?", "options": ["Cleanroom", "Submersible", "Hazardous", "Manufacturing"], "correct": 2}, {"id": 35, "text": "What is the role of a base in a robot's anatomy?", "options": ["It is the part that moves the end-effector.", "It is the robot's main controller.", "It provides a fixed, stable mounting point for the robot's arm.", "It is the power supply."], "correct": 2}, {"id": 36, "text": "Which specification would you use to compare the ability of two different robots to place a component at the same precise location over and over again?", "options": ["Speed of Motion", "Payload", "Repeatability", "Accuracy"], "correct": 2}, {"id": 37, "text": "A robot used for autonomous vacuum cleaning in a home is an example of what type of robot?", "options": ["Industrial", "Military", "Service", "Humanoid"], "correct": 2}, {"id": 38, "text": "The controller's function is most closely related to:", "options": ["The muscular system", "The skeletal system", "The nervous system", "The circulatory system"], "correct": 2}, {"id": 39, "text": "What is a key specification for a robot arm used to perform delicate micro-assembly?", "options": ["High payload capacity", "High speed", "High degrees of freedom", "High precision and fine control"], "correct": 3}, {"id": 40, "text": "What is a major difference between forward and inverse kinematics?", "options": ["Forward kinematics is used for control, while inverse kinematics is for simulation.", "Forward kinematics calculates position from joint angles; inverse kinematics calculates joint angles from position.", "They are two terms for the same calculation.", "Forward kinematics uses a Jacobian matrix, while inverse kinematics uses a transformation matrix."], "correct": 1}, {"id": 41, "text": "A robot arm's link is:", "options": ["A rotational joint.", "A rigid body connecting two joints.", "The robot's end-effector.", "The robot's power source."], "correct": 1}, {"id": 42, "text": "What does a translation matrix (as part of a homogeneous transformation) represent?", "options": ["A change in orientation.", "A change in position.", "The robot's speed.", "The angle of rotation."], "correct": 1}, {"id": 43, "text": "A cylindrical robot is defined by which joint configuration?", "options": ["RRP", "RPR", "PRR", "PPP"], "correct": 0}, {"id": 44, "text": "Which of the following is a primary reason for the use of robots in logistics?", "options": ["Their ability to perform artistic tasks.", "Their ability to work for 24 hours a day without breaks.", "Their superior strength compared to humans.", "Their ability to fly."], "correct": 1}, {"id": 45, "text": "The pitch, yaw, and roll joint notations are used to describe:", "options": ["The orientation of the robot's arm.", "The orientation of the robot's wrist.", "The robot's overall speed.", "The robot's payload capacity."], "correct": 1}, {"id": 46, "text": "What is the key difference between accuracy and repeatability?", "options": ["Accuracy is how fast the robot is; repeatability is how strong it is.", "Accuracy is how close the robot is to a target; repeatability is how consistently it can return to a location.", "Accuracy is about payload; repeatability is about speed.", "They are two different terms for the same concept."], "correct": 1}, {"id": 47, "text": "In a multi-robot manufacturing cell, which part of the robot is crucial for communication with other robots and the main production line?", "options": ["The end-effector", "The actuators", "The controller", "The arm"], "correct": 2}, {"id": 48, "text": "A robot arm is at a configuration where two of its revolute joints are aligned, creating a 'straight arm' position. This is an example of a:", "options": ["Work envelope boundary", "Singularity", "Linear motion", "Joint notation"], "correct": 1}, {"id": 49, "text": "How does payload affect a robot's performance?", "options": ["It determines the robot's maximum voltage.", "It can affect the robot's speed, accuracy, and repeatability.", "It is only a factor in the robot's idle state.", "It has no impact on performance."], "correct": 1}, {"id": 50, "text": "What is the difference between a translation vector and a translation matrix?", "options": ["A translation vector is for 2D, while a translation matrix is for 3D.", "A translation vector is part of a translation matrix.", "A translation vector is used for rotation, and a translation matrix is for position.", "They are identical."], "correct": 1}];
+
+// ====== STATE ======
+let currentUser=null; let state=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}");
+let timerInterval=null; let resultsReleased=state.resultsReleased||false;
+
+// ====== HELPERS ======
+function $(id){return document.getElementById(id);}
+function saveState(){localStorage.setItem(STORAGE_KEY, JSON.stringify(state));}
+function nowISO(){return new Date().toISOString();}
+
+// ====== LOGIN ======
+function login(){
+  let u=$("inpUser").value.trim(); let p=$("inpPass").value.trim().toLowerCase();
+  let rec=USERS[u];
+  if(!rec||rec.password!==p){$("loginErr").innerText="Invalid login";return;}
+  currentUser={username:u,role:rec.role,name:rec.name};
+  $("viewLogin").classList.add("hidden");
+  if(rec.role==='admin'){showAdmin();} else {startExam();}
+}
+function logout(){location.reload();}
+
+// ====== ADMIN ======
+function showAdmin(){
+  $("viewAdmin").classList.remove("hidden"); renderBackups();
+}
+function releaseResults(){resultsReleased=true;state.resultsReleased=true;saveState();$("adminMsg").innerText="Results released";renderBackups();}
+function renderBackups(){
+  const arr=state._backups||[];let html=arr.length?arr.map(b=>`<div><a href="${b.fileUrl}" target="_blank">${b.name}</a> - ${b.username}</div>`).join(''):"No backups yet.";
+  $("backupList").innerHTML=html;
+}
+
+// ====== EXAM ======
+function startExam(){
+  $("viewExam").classList.remove("hidden");
+  let u=currentUser.username; if(!state[u]){state[u]={answers:{},start:Date.now(),duration:50*60,submitted:false};}
+  renderQuestions(state[u].answers); startTimer(); enableStrict(); saveState();
+}
+function renderQuestions(existing={}){
+  let qDiv=$("questions");qDiv.innerHTML='';
+  QUESTIONS.forEach(q=>{
+    let d=document.createElement("div");d.className="question";d.innerHTML=`<b>Q${q.id}.</b> ${q.text}`;
+    let optDiv=document.createElement("div");optDiv.className="options";
+    q.options.forEach((opt,i)=>{let btn=document.createElement("div");btn.textContent=opt;
+      if(existing[q.id]===i)btn.classList.add("selected");
+      btn.onclick=()=>{if(state[currentUser.username].submitted)return;state[currentUser.username].answers[q.id]=i;saveState();renderQuestions(state[currentUser.username].answers);};
+      optDiv.appendChild(btn);});
+    d.appendChild(optDiv);qDiv.appendChild(d);
+  });
+}
+function startTimer(){clearInterval(timerInterval);timerInterval=setInterval(()=>{
+  let st=state[currentUser.username];if(st.submitted)return;
+  let remain=st.duration-Math.floor((Date.now()-st.start)/1000);
+  if(remain<=0){submitExam(true,"Time up");return;}
+  $("timer").innerText="Time left: "+Math.floor(remain/60)+":"+String(remain%60).padStart(2,'0');
+},1000);}
+
+// ====== SUBMIT ======
+async function submitExam(auto=false,reason=""){
+  let st=state[currentUser.username];if(st.submitted)return;st.submitted=true;st.submittedAt=Date.now();saveState();
+  $("viewExam").classList.add("hidden");showResult();
+  try{
+    if(GAS_URL!=="PASTE_YOUR_GAS_WEB_APP_URL_HERE"){
+      let res=await fetch(GAS_URL,{method:"POST",body:JSON.stringify({username:currentUser.username,name:currentUser.name,answers:st.answers,submittedAt:nowISO()})});
+      let j=await res.json();if(j.ok){state._backups=state._backups||[];state._backups.push({username:currentUser.username,fileUrl:j.fileUrl,name:j.name||"backup",time:nowISO()});saveState();}
+    }
+  }catch(e){console.log("Backup failed",e);}
+}
+function showResult(){
+  $("viewResult").classList.remove("hidden");
+  let st=state[currentUser.username];let score=0;let html="";
+  QUESTIONS.forEach(q=>{let ua=st.answers[q.id];if(ua===q.correct)score++;
+    html+=`<p><b>Q${q.id}.</b> ${q.text}<br>Your Ans: ${ua!=null?q.options[ua]:"Not answered"}${resultsReleased?" | Correct: "+q.options[q.correct]:""}</p>`;});
+  $("resultContent").innerHTML=`<h4>Score: ${score}/${QUESTIONS.length}</h4>`+html;
+}
+
+// ====== STRICT MODE ======
+function enableStrict(){document.addEventListener("visibilitychange",()=>{if(document.hidden)submitExam(true,"Tab switch");});window.addEventListener("blur",()=>submitExam(true,"Blur"));document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)submitExam(true,"Fullscreen exit");});document.documentElement.requestFullscreen().catch(()=>{});}
+</script>
+</body>
+</html>
